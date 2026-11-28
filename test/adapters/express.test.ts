@@ -142,4 +142,39 @@ describe('express adapter', () => {
 
     close();
   });
+
+  // No body-parser middleware, so the adapter reads the raw request body itself.
+  test.each([
+    'application/json; charset=utf-8',
+    'application/json;charset=UTF-8',
+    'application/json ; charset=utf-8',
+  ])('with content-type parameters (%s)', async (contentType) => {
+    const appRouter = t.router({
+      echo: t.procedure
+        .meta({ openapi: { method: 'POST', path: '/echo' } })
+        .input(z.object({ payload: z.string() }))
+        .output(z.object({ payload: z.string() }))
+        .mutation(({ input }) => ({ payload: input.payload })),
+    });
+
+    const { url, close } = createExpressServerWithRouter({
+      router: appRouter,
+    });
+
+    try {
+      const res = await fetch(`${url}/echo`, {
+        method: 'POST',
+        headers: { 'Content-Type': contentType },
+        body: JSON.stringify({ payload: 'mcampa' }),
+      });
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ payload: 'mcampa' });
+      expect(createContextMock).toHaveBeenCalledTimes(1);
+      expect(responseMetaMock).toHaveBeenCalledTimes(1);
+      expect(onErrorMock).toHaveBeenCalledTimes(0);
+    } finally {
+      close();
+    }
+  });
 });

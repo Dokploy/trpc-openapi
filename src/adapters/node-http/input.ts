@@ -41,8 +41,10 @@ export const getBody = async (req: NodeHTTPRequest, maxBodySize = BODY_100_KB): 
 
   req.body = undefined;
 
-  const contentType = req.headers['content-type'];
-  if (contentType === 'application/json' || contentType === 'application/x-www-form-urlencoded') {
+  // Compare the media type only; it is case-insensitive and may carry parameters such as
+  // `charset=utf-8` (RFC 9110, section 8.3.1).
+  const mediaType = req.headers['content-type']?.split(';')[0]?.trim().toLowerCase();
+  if (mediaType === 'application/json' || mediaType === 'application/x-www-form-urlencoded') {
     try {
       const { raw, parsed } = await parse(req, {
         limit: maxBodySize,
